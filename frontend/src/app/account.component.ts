@@ -6,11 +6,13 @@ import { DoctorProfileComponent } from './doctor-profile.component';
 import { MyAppointmentsComponent } from './my-appointments.component';
 import { HealthCardComponent } from './health-card.component';
 import { HealthCardService } from './health-card.service';
+import { MedicalDocumentsComponent } from './medical-documents.component';
+import { Router } from '@angular/router';
 
 @Component({
   selector: 'app-account',
   standalone: true,
-  imports: [FormsModule, DoctorProfileComponent, DoctorAvailabilityComponent, MyAppointmentsComponent, HealthCardComponent],
+  imports: [FormsModule, DoctorProfileComponent, DoctorAvailabilityComponent, MyAppointmentsComponent, HealthCardComponent, MedicalDocumentsComponent],
   styles: [`
     :host { display: flex; flex-direction: column; gap: 20px; width: min(100%, 760px); }
     /* Les cartes de l'espace connecté (et celles des composants enfants) occupent toute la colonne. */
@@ -41,6 +43,12 @@ import { HealthCardService } from './health-card.service';
         <p>{{ u.email }} · {{ roleLabel(u.role) }}</p>
         <button class="primary-btn" (click)="auth.logout()">{{ t('Se déconnecter', 'تسجيل الخروج') }}</button>
         @if (dataError()) { <p class="error" role="alert" style="margin-top:12px">{{ dataError() }}</p> }
+        @if (u.role === 'admin' || u.medical_reviewer) {
+          <div class="data-actions">
+            @if (u.role === 'admin') { <button class="primary-btn" (click)="router.navigateByUrl('/admin')">⚙ {{ t('Espace administrateur', 'فضاء الإدارة') }}</button> }
+            <button class="outline-btn" (click)="router.navigateByUrl('/relecture')">✓ {{ t('Relecture médicale', 'المراجعة الطبية') }}</button>
+          </div>
+        }
         <div class="data-actions">
           <button class="outline-btn" [disabled]="exporting()" (click)="exportData()">{{ exporting() ? t('Préparation…', 'جارٍ التحضير…') : t('Télécharger mes données', 'تنزيل بياناتي') }}</button>
           <button class="danger-btn" (click)="openDelete()">{{ t('Supprimer mon compte', 'حذف حسابي') }}</button>
@@ -48,6 +56,7 @@ import { HealthCardService } from './health-card.service';
       </div>
       @if (u.role !== 'admin') { <app-my-appointments [lang]="lang()" /> }
       @if (u.role === 'patient' || u.role === 'doctor') { <app-health-card [lang]="lang()" /> }
+      @if (u.role === 'patient') { <app-medical-documents [lang]="lang()" /> }
 @if (u.role === 'doctor') {
   <app-doctor-availability [lang]="lang()" />
   <app-doctor-profile [lang]="lang()" />
@@ -131,6 +140,7 @@ import { HealthCardService } from './health-card.service';
 })
 export class AccountComponent {
   readonly auth = inject(AuthService);
+  readonly router = inject(Router);
   private healthCards = inject(HealthCardService);
   readonly lang = input<'fr' | 'ar'>('fr');
 

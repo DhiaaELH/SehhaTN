@@ -57,7 +57,7 @@ const listQuery = z.object({
 const PUBLIC_COLUMNS = `
   d.id, d.name, d.title, d.gender, d.specialty, d.governorate, d.city, d.address, d.phone, d.schedule, d.verified,
   d.bio, d.languages, d.years_experience, d.consultation_fee, d.accepts_cnam, d.slot_minutes, d.photo_url,
-  d.latitude, d.longitude, d.location_precise, d.education, d.services, d.teleconsultation, d.is_demo, d.created_at,
+  d.latitude, d.longitude, d.location_precise, d.education, d.services, d.teleconsultation, d.is_demo, d.source, d.osm_url, d.created_at,
   COALESCE(r.rating, 0)::float AS rating, COALESCE(r.review_count, 0)::int AS review_count`;
 const RATING_JOIN = `
   LEFT JOIN (SELECT doctor_id, ROUND(AVG(rating)::numeric, 1) AS rating, COUNT(*) AS review_count
@@ -89,7 +89,8 @@ router.get('/', async (req, res) => {
     params.push(f.lat, f.lng);
     distance = DISTANCE(params.length - 1, params.length);
   }
-  const order = {
+  // Les praticiens réservables en ligne d'abord ; les fiches OpenStreetMap (sans compte) ensuite.
+  const order = (f.sort === 'distance' || (!f.sort && hasPoint) ? '' : "d.source = 'osm', ") + {
     name: 'd.name',
     // Moyenne bayésienne : 3 avis à 5★ ne passent pas devant 40 avis à 4,8★
     rating: '(COALESCE(r.rating, 0) * COALESCE(r.review_count, 0) + 4.0 * 5) / (COALESCE(r.review_count, 0) + 5) DESC, d.name',

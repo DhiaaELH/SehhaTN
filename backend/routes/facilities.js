@@ -20,7 +20,8 @@ const nearbyQuery = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(40),
   open_24h: z.enum(['true', 'false']).optional(),
   emergency: z.enum(['true', 'false']).optional(),
-  osm: z.enum(['true', 'false']).default('true'),
+  // Les lieux OSM sont importés en base (db/import-osm.js) ; l'appel direct à Overpass reste possible en complément.
+  osm: z.enum(['true', 'false']).default('false'),
 });
 const listQuery = z.object({
   governorate: z.string().trim().max(60).optional(),
@@ -31,7 +32,7 @@ const listQuery = z.object({
 });
 
 const COLUMNS = `id, type, name, name_ar, governorate, city, address, phone, website, latitude, longitude, open_24h, has_emergency,
-  opening_hours, services, accepts_cnam, photo_url, description, is_public, is_demo`;
+  opening_hours, services, accepts_cnam, photo_url, description, is_public, is_demo, source, osm_url`;
 
 // GET /api/facilities/nearby?lat=&lng=&types=pharmacy,hospital&radius_km=&open_24h=&emergency=&osm=
 // Lieux les plus proches : annuaire SehhaTN + (facultatif) données ouvertes OpenStreetMap, triés par distance.
@@ -49,7 +50,7 @@ router.get('/nearby', async (req, res) => {
     `SELECT ${COLUMNS} FROM facilities WHERE ${conds.join(' AND ')}`,
     [q.types, q.lat - dLat, q.lat + dLat, q.lng - dLng, q.lng + dLng]
   );
-  let items = rows.map((f) => ({ ...f, source: 'sehhatn', distance_km: distanceKm(q.lat, q.lng, f.latitude, f.longitude) }));
+  let items = rows.map((f) => ({ ...f, distance_km: distanceKm(q.lat, q.lng, f.latitude, f.longitude) }));
 
   let osmStatus = 'skipped';
   if (q.osm === 'true') {

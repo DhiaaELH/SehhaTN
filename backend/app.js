@@ -18,6 +18,20 @@ const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', Number(process.env.TRUST_PROXY ?? 1));   // Render place l'API derrière un proxy
 
+// Journal des requêtes (visible dans les logs Render) : méthode, chemin, statut, rôle et durée.
+// Jamais le corps, la chaîne de requête ni le jeton ; le lien secret de la fiche d'urgence est masqué.
+app.use((req, res, next) => {
+  if (process.env.NODE_ENV === 'test') return next();
+  const start = process.hrtime.bigint();
+  res.on('finish', () => {
+    const ms = Number(process.hrtime.bigint() - start) / 1e6;
+    const path = req.originalUrl.split('?')[0].replace(/(\/emergency\/)[^/]+/, '$1***');
+    const who = req.user ? ` · ${req.user.role} #${req.user.id}` : '';
+    console.log(`${req.method} ${path} → ${res.statusCode}${who} · ${ms.toFixed(0)} ms`);
+  });
+  next();
+});
+
 // En-têtes de sécurité. L'API ne sert que du JSON : politique de contenu la plus stricte.
 app.use(helmet({ contentSecurityPolicy: { directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } } }));
 
@@ -30,7 +44,9 @@ app.use(cors({
   allowedHeaders: ['Content-Type', 'Authorization'],
   maxAge: 86400,
 }));
-app.use(express.json({ limit: '100kb' }));
+// Corps JSON limité à 100 ko, sauf pour les documents médicaux (fichiers de 5 Mo, lus par leur propre route)
+const smallJson = express.json({ limit: '100kb' });
+app.use((req, res, next) => (req.path.startsWith('/api/documents') ? next() : smallJson(req, res, next)));
 
 // Limitation de débit : généreuse pour la lecture, stricte pour ce qui est sensible ou coûteux.
 const limiter = (windowMin, limit, message) => rateLimit({
@@ -43,6 +59,9 @@ app.use('/api/contact', limiter(60, 5, 'Trop de messages envoyés, réessayez pl
 app.use('/api/triage', limiter(1, 40, 'Trop de messages, patientez un instant.'));
 app.use('/api/health-card/emergency', limiter(15, 30, 'Trop de requêtes, réessayez plus tard.'));
 app.use('/api/geo/search', limiter(1, 20, 'Trop de recherches, patientez un instant.'));
+app.use('/api/messages', limiter(1, 60, 'Trop de messages, patientez un instant.'));
+app.use('/api/documents', limiter(1, 60, 'Trop de requêtes, patientez un instant.'));
+app.use('/api/jobs', limiter(1, 10, 'Trop de requêtes.'));
 
 app.get('/api/health', async (req, res) => {
   try {
@@ -66,6 +85,11 @@ app.use('/api/triage', require('./routes/triage'));
 app.use('/api/conditions', require('./routes/conditions'));
 app.use('/api/health-card', require('./routes/health-card'));
 app.use('/api/contact', require('./routes/contact'));
+app.use('/api/messages', require('./routes/messages'));
+app.use('/api/documents', require('./routes/documents'));
+app.use('/api/admin', require('./routes/admin'));
+app.use('/api/review', require('./routes/review'));
+app.use('/api/jobs', require('./routes/jobs'));
 
 // Route inconnue : réponse JSON plutôt que la page HTML par défaut d'Express
 app.use('/api', (req, res) => res.status(404).json({ error: 'Route introuvable' }));

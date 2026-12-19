@@ -1,6 +1,7 @@
 // Tests d'intégration de l'API : nécessitent une base PostgreSQL initialisée et remplie (npm run db:seed).
 // Les comptes créés ici utilisent le domaine @test.sehhatn.tn et sont supprimés à la fin.
 process.env.NODE_ENV = 'test';
+process.env.AI_API_KEY = '';   // tests déterministes : l'assistant répond avec le moteur de règles seul, même si une clé d'IA est configurée
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const app = require('../app');

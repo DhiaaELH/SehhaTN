@@ -1,4 +1,4 @@
-/** Générateur déterministe des données de démonstration : médecins, lieux de soins, patients fictifs et avis.
+/** Générateur déterministe des données de démonstration : médecins, patients fictifs et avis (les lieux de soins sont réels, voir import-osm.js).
  *  Même graine => mêmes données : on peut relancer le seed sans créer de doublons (clé `seed_key`).
  *  Toutes les lignes produites ici sont marquées `is_demo = true`. */
 const { CITIES, GOVERNORATES } = require('../../lib/tunisia-geo');
@@ -175,88 +175,6 @@ function doctors() {
   return out;
 }
 
-const PHARMA_NAMES = ['Ennour', 'El Amal', 'Essalem', 'Ibn Rochd', 'Pasteur', 'Avicenne', 'Centrale', 'du Marché', 'de la Gare', 'El Yasmine',
-  'Errahma', 'Ech-Chifa', 'de la Médina', 'du Lac', 'des Palmiers', 'El Hana', 'Ezzouhour', 'des Orangers', 'de l’Avenue', 'El Wafa', 'Ibn Sina', 'du Port'];
-const CLINIC_NAMES = ['Les Orangers', 'El Wafa', 'Ennasr Santé', 'Les Berges', 'Essalama', 'Ibn Zohr', 'La Corniche', 'El Farabi', 'Les Jardins',
-  'Méditerranée', 'Errazi', 'El Kods', 'Les Oliviers du Sahel', 'Dar Essaha', 'El Manar Santé'];
-const PHOTOS = {
-  pharmacy: ['1765031092161-a9ebe556117e', '1471864190281-a93a3070b6de', '1587854692152-cbe660dbde88', '1607619056574-7b8d3ee536b2', '1628771065518-0d82f1938462'],
-  clinic: ['1519494026892-80bbd2d6fd0d', '1550831107-1553da8c8464', '1516549655169-df83a0774514'],
-  hospital: ['1538108149393-fbbd81895907', '1519494026892-80bbd2d6fd0d', '1504439468489-c8920d796a29'],
-  laboratory: ['1579154204601-01588f351e67', '1602052577122-f73b9710adba', '1606206873764-fd15e242df52'],
-  radiology: ['1530497610245-94d3c16cda28', '1581595219315-a187dd40c322', '1666214280557-f1b5022eb634'],
-  health_center: ['1631217868264-e5b90bb7e133', '1550831107-1553da8c8464'],
-};
-const img = (id) => `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=900&q=80`;
-const SERVICES = {
-  pharmacy: ['Conseil pharmaceutique', 'Préparations magistrales', 'Matériel médical', 'Produits pour bébé', 'Dermocosmétique', 'Mesure de la tension', 'Test de glycémie'],
-  clinic: ['Urgences 24h/24', 'Maternité', 'Chirurgie générale', 'Imagerie médicale', 'Laboratoire', 'Réanimation', 'Hémodialyse', 'Cardiologie interventionnelle'],
-  hospital: ['Urgences 24h/24', 'Maternité', 'Pédiatrie', 'Chirurgie', 'Médecine interne', 'Imagerie', 'Laboratoire', 'Consultations externes'],
-  laboratory: ['Analyses de sang', 'Bilan hormonal', 'Sérologies', 'Prélèvement à domicile', 'Résultats en ligne', 'Bactériologie'],
-  radiology: ['Radiographie', 'Échographie', 'Scanner', 'IRM', 'Mammographie', 'Panoramique dentaire'],
-  health_center: ['Consultations de médecine générale', 'Vaccination', 'Suivi de grossesse', 'Planning familial', 'Soins infirmiers', 'Suivi des maladies chroniques'],
-};
-const HOURS = {
-  pharmacy: 'Lun–Sam 08:00–20:00', clinic: 'Ouvert 24 h/24 · consultations Lun–Sam 08:00–19:00', hospital: 'Urgences 24 h/24 · consultations Lun–Ven 08:00–14:00',
-  laboratory: 'Lun–Sam 07:00–18:00', radiology: 'Lun–Ven 08:00–19:00 · Sam 08:00–13:00', health_center: 'Lun–Sam 08:00–17:00',
-};
-
-function facilities() {
-  const r = rng(7300);
-  const out = [];
-  const used = new Set();
-  const add = (type, city, name, extra = {}) => {
-    const key = `demo-${type}-${city.name}-${name}`.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-    if (used.has(key)) return;
-    used.add(key);
-    const services = [...SERVICES[type]].sort(() => r() - 0.5).slice(0, int(r, 3, 5));
-    out.push({
-      seed_key: key, type, name, governorate: city.governorate, city: city.name,
-      address: `${address(r)}, ${city.name}`, phone: phoneFor(r, city.governorate),
-      latitude: jitter(r, city.lat, 0.012), longitude: jitter(r, city.lng, 0.012),
-      opening_hours: HOURS[type], services, accepts_cnam: type === 'pharmacy' ? true : r() < 0.7,
-      photo_url: img(pick(r, PHOTOS[type])), open_24h: false, has_emergency: false, is_public: false, ...extra,
-    });
-  };
-  for (const g of GOVERNORATES) {
-    const capital = CITIES.find((c) => c.name === g.cities[0][0]);
-    // Un hôpital public avec urgences par gouvernorat, et un CHU dans les grandes villes
-    add('hospital', capital, `Centre hospitalier de ${capital.name}`, { is_public: true, has_emergency: true, open_24h: true,
-      accepts_cnam: true, opening_hours: HOURS.hospital,
-      description: `Établissement public de référence du gouvernorat de ${g.name}, avec un service d’urgences ouvert jour et nuit.` });
-    // Une pharmacie de nuit par gouvernorat
-    add('pharmacy', capital, `Pharmacie de nuit ${pick(r, PHARMA_NAMES)}`, { open_24h: true, opening_hours: 'Ouvert 24 h/24 et 7 j/7',
-      description: 'Pharmacie de garde ouverte la nuit, les dimanches et jours fériés.' });
-  }
-  for (const city of CITIES) {
-    const w = city.weight;
-    for (let i = 0; i < 1 + w; i++) {
-      const own = r() < 0.5;
-      add('pharmacy', city, own ? `Pharmacie ${pick(r, LAST)}` : `Pharmacie ${pick(r, PHARMA_NAMES)}`,
-        { description: 'Pharmacie d’officine : délivrance des ordonnances, conseils et produits de parapharmacie.' });
-    }
-    add('health_center', city, `Centre de santé de base ${city.name}${w > 1 ? ' ' + pick(r, ['Centre', 'Nord', 'Sud', 'Médina']) : ''}`,
-      { is_public: true, accepts_cnam: true, description: 'Structure publique de première ligne : consultations, vaccinations et suivi de proximité.' });
-    if (w >= 1 && r() < 0.75) add('laboratory', city, `Laboratoire d’analyses médicales ${pick(r, LAST)}`,
-      { description: 'Laboratoire de biologie médicale : prélèvements sans rendez-vous le matin.' });
-    if (w >= 2) {
-      add('clinic', city, `Clinique ${pick(r, CLINIC_NAMES)}`, { has_emergency: r() < 0.6, open_24h: true,
-        description: 'Clinique pluridisciplinaire privée avec hospitalisation, bloc opératoire et consultations spécialisées.' });
-      add('radiology', city, `Centre d’imagerie médicale ${pick(r, ['El Amen', 'Ibn Sina', 'Pasteur', 'Ennour', 'Les Jasmins', 'Carthage', 'El Menzah'])}`,
-        { description: 'Imagerie médicale : radiographie, échographie, scanner et IRM sur rendez-vous.' });
-      add('laboratory', city, `Laboratoire ${pick(r, ['Bio', 'Labo', 'Analyses'])} ${pick(r, LAST)}`,
-        { description: 'Analyses de biologie médicale, résultats disponibles en ligne.' });
-    }
-    if (w >= 3) {
-      add('clinic', city, `Polyclinique ${pick(r, CLINIC_NAMES)}`, { has_emergency: true, open_24h: true,
-        description: 'Polyclinique avec service d’urgences, maternité et plateau technique complet.' });
-      add('pharmacy', city, `Pharmacie de nuit ${pick(r, PHARMA_NAMES)}`, { open_24h: true, opening_hours: 'Ouvert 24 h/24 et 7 j/7',
-        description: 'Pharmacie de garde ouverte la nuit, les dimanches et jours fériés.' });
-    }
-  }
-  return out;
-}
-
 const REVIEW_TEXT = {
   5: ['Médecin très à l’écoute, qui prend le temps d’expliquer. Je recommande vivement.', 'Excellent accueil, ponctuel et très professionnel.',
     'Diagnostic précis et traitement efficace. Merci docteur !', 'Très rassurant avec mon enfant, une vraie pédagogie.',
@@ -299,4 +217,4 @@ function reviews(doctorKeys, patientCount) {
   return out;
 }
 
-module.exports = { doctors, facilities, patients, reviews, rng };
+module.exports = { doctors, patients, reviews, rng };

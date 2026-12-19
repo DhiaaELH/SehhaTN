@@ -1,4 +1,4 @@
-import { Component, inject, output, signal } from '@angular/core';
+import { Component, ElementRef, afterNextRender, inject, output, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from './auth.service';
@@ -22,7 +22,7 @@ interface NewsItem { title: string; link: string; source: string; image: string 
 
       <nav class="hm-tiles" [attr.aria-label]="t('Accès rapide', 'وصول سريع')">
         @for (tile of tiles; track tile.path; let i = $index) {
-          <button type="button" class="hm-tile" [class]="'hm-tile t' + (i + 1)" [style.--i]="i" (click)="open(tile.path)">
+          <button type="button" class="hm-tile" [class]="'hm-tile t' + (i + 1)" [class.pop]="popped() === i" [style.--i]="i" (click)="tap(i, tile.path)">
             <svg class="hm-tile-art" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="tile.d"/></svg>
             <span class="hm-tile-no" aria-hidden="true">0{{ i + 1 }}</span>
             <span class="hm-tile-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path [attr.d]="tile.d"/></svg></span>
@@ -250,6 +250,33 @@ export class HomeComponent {
   ];
   open(path: string) { this.router.navigateByUrl(path); }
 
+  /** Tuile « mise en avant » : sur écran tactile ou étroit il n'y a pas de survol, on reproduit l'effet au toucher. */
+  readonly popped = signal<number | null>(null);
+  private readonly host = inject(ElementRef<HTMLElement>);
+  private noHover() { return typeof matchMedia !== 'undefined' && matchMedia('(hover: none), (max-width: 860px)').matches; }
+
+  /** Au toucher : la tuile s'anime d'abord, puis la page s'ouvre. */
+  tap(i: number, path: string) {
+    if (!this.noHover()) return this.open(path);
+    this.popped.set(i);
+    setTimeout(() => this.open(path), 280);
+  }
+
+  /** Sur mobile, les tuiles s'animent une à une quand elles apparaissent à l'écran. */
+  private introWave() {
+    if (!this.noHover() || matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) return;
+    const nav = this.host.nativeElement.querySelector('.hm-tiles');
+    if (!nav) return;
+    const io = new IntersectionObserver((entries) => {
+      if (!entries.some((e) => e.isIntersecting)) return;
+      io.disconnect();
+      const step = 600;
+      this.tiles.forEach((_, i) => setTimeout(() => this.popped.set(i), 300 + i * step));
+      setTimeout(() => this.popped.set(null), 300 + this.tiles.length * step);
+    }, { threshold: 0.5 });
+    io.observe(nav);
+  }
+
   /** Demande d'ouverture de l'annuaire avec ces filtres. */
   search = output<HomeSearch>();
 
@@ -261,6 +288,7 @@ export class HomeComponent {
   failed = signal<Set<string>>(new Set());
 
   constructor() {
+    afterNextRender(() => this.introWave());
     this.loadNews();
     this.auth.request<ApiDoctor[]>('/doctors?sort=rating&limit=4').then((d) => this.top.set(d.map(toDoctor))).catch(() => {});
   }

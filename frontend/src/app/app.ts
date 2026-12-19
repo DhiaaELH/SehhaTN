@@ -11,6 +11,7 @@ import type { HomeSearch } from './home.component';
 import { DoctorService, SPECIALTIES, GOVERNORATES, currentPosition } from './doctor.service';
 import type { Doctor } from './doctor.service';
 import { AuthService } from './auth.service';
+import { MessagesService } from './messages.service';
 
 /** Pages du site. Celles marquées « shell » sont dessinées ici ; les autres viennent du routeur (chargement à la demande). */
 const PATHS = {
@@ -35,7 +36,7 @@ function viewFromUrl(url: string): View {
     <header class="site-header">
       <a class="brand" href="#accueil" (click)="$event.preventDefault(); go('home')" aria-label="SehhaTN accueil"><span class="brand-mark"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 42S5 30 5 17a10 10 0 0 1 18-6l1 2 1-2a10 10 0 0 1 18 6c0 13-19 25-19 25Z"/><path d="M8 25h9l4-8 6 17 4-9h9"/><path d="M25 5v8m-4-4h8"/></svg></span><span class="brand-type">Sehha<span>TN</span><small>VOTRE SANTÉ, NOTRE PRIORITÉ</small></span></a>
       <nav class="main-nav" aria-label="Navigation principale">@for (n of nav; track n.page) { <button [class.active]="view===n.page" (click)="go(n.page)">{{ t(n.fr, n.ar) }}</button> }</nav>
-      <div class="header-actions"><button class="language" (click)="toggleLanguage()" aria-label="Changer la langue">{{ lang==='fr' ? 'FR' : 'عربي' }} <span></span> {{ lang==='fr' ? 'عربي' : 'FR' }}</button><button class="language theme-toggle" (click)="toggleTheme()" [attr.aria-label]="dark() ? 'Mode clair' : 'Mode sombre'" [attr.title]="dark() ? 'Mode clair' : 'Mode sombre'">{{ dark() ? '☀' : '☾' }}</button><button class="account-pill" (click)="go('account')" [attr.aria-label]="auth.user() ? t('Mon compte', 'حسابي') : t('Se connecter ou créer un compte', 'تسجيل الدخول أو إنشاء حساب')"><span class="account-pill-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span><span class="account-pill-text">@if (auth.user(); as u) {<b>{{ firstName(u.name) }}</b><small>{{ t('Mon compte', 'حسابي') }}</small>} @else {<b>{{ t('Se connecter', 'تسجيل الدخول') }}</b><small>{{ t('ou créer un compte', 'أو إنشاء حساب') }}</small>}</span></button><button class="menu-toggle" (click)="mobileOpen=!mobileOpen" [attr.aria-expanded]="mobileOpen" aria-label="Menu">☰</button></div>
+      <div class="header-actions"><button class="language" (click)="toggleLanguage()" aria-label="Changer la langue">{{ lang==='fr' ? 'FR' : 'عربي' }} <span></span> {{ lang==='fr' ? 'عربي' : 'FR' }}</button><button class="language theme-toggle" (click)="toggleTheme()" [attr.aria-label]="dark() ? 'Mode clair' : 'Mode sombre'" [attr.title]="dark() ? 'Mode clair' : 'Mode sombre'">{{ dark() ? '☀' : '☾' }}</button>@if (auth.user(); as u) { @if (u.role !== 'admin') {<button class="language msg-btn" (click)="openMessages()" [attr.aria-label]="t('Messagerie','المراسلة') + (messages.unread() ? ' (' + messages.unread() + ')' : '')" [attr.title]="t('Messagerie','المراسلة')">✉@if (messages.unread()) {<span class="msg-badge">{{ messages.unread() }}</span>}</button>} }<button class="account-pill" (click)="go('account')" [attr.aria-label]="auth.user() ? t('Mon compte', 'حسابي') : t('Se connecter ou créer un compte', 'تسجيل الدخول أو إنشاء حساب')"><span class="account-pill-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span><span class="account-pill-text">@if (auth.user(); as u) {<b>{{ firstName(u.name) }}</b><small>{{ t('Mon compte', 'حسابي') }}</small>} @else {<b>{{ t('Se connecter', 'تسجيل الدخول') }}</b><small>{{ t('ou créer un compte', 'أو إنشاء حساب') }}</small>}</span></button><button class="menu-toggle" (click)="mobileOpen=!mobileOpen" [attr.aria-expanded]="mobileOpen" aria-label="Menu">☰</button></div>
     </header>
     <nav class="mobile-nav" *ngIf="mobileOpen">@for (n of nav; track n.page) { <button (click)="go(n.page)">{{ t(n.fr, n.ar) }}</button> }</nav>
 
@@ -54,7 +55,7 @@ function viewFromUrl(url: string): View {
         </div>
         @if (geoError()) { <p class="results-line">{{ geoError() }}</p> }
         <p class="results-line">{{ filteredDoctors.length }} {{ t('professionnels trouvés','مختصاً تم العثور عليهم') }} <span>·</span> {{ t('Tunisie','تونس') }}</p>@if (doctorService.loading()) {<p class="results-line">{{ t('Chargement des médecins… le premier chargement peut prendre jusqu’à une minute.','جارٍ تحميل الأطباء… قد يستغرق التحميل الأول حتى دقيقة.') }}</p>}@if (doctorService.error()) {<p class="results-line">{{ doctorService.error() }} <button class="outline-btn" (click)="doctorService.load()">{{ t('Réessayer','إعادة المحاولة') }}</button></p>}
-        <div class="doctor-grid"><article class="doctor-card" *ngFor="let doctor of visibleDoctors"><div class="doctor-card-top"><div class="doctor-avatar" [style.background]="doctor.color">@if (doctor.photo && !failedPhotos().has(doctor.id)) {<img class="dl-photo" [src]="doctor.photo" alt="" loading="lazy" (error)="photoFailed(doctor.id)">} @else { {{ doctor.initials }} }<span class="avatar-online"></span></div><button class="favorite" (click)="toggleFavorite(doctor.id)" [class.saved]="favorites().includes(doctor.id)" [attr.aria-label]="'Favori ' + doctor.name">{{ favorites().includes(doctor.id) ? '♥' : '♡' }}</button></div>@if (doctor.verified) {<div class="verified-label"><span>✓</span> {{ t('PROFIL VÉRIFIÉ','ملف موثق') }}</div>}<h3>{{ doctor.name }}</h3><p class="doctor-specialty">{{ doctorService.specialtyLabel(doctor.specialty, lang) }}</p><p class="doctor-place">⌖ &nbsp;{{ doctor.city }} <span>·</span> {{ doctor.distanceKm !== null ? formatKm(doctor.distanceKm) : t('Tunisie','تونس') }}</p><div class="doctor-rating">@if (doctor.reviews>0) {<b>★ {{ doctor.rating }}</b><span>{{ doctor.reviews }} {{ t('avis','آراء') }}</span>} @else {<span>{{ t('Pas encore d’avis','لا توجد آراء بعد') }}</span>}<span class="rating-spacer"></span>@if (doctor.consultationFee !== null) {<small><b>{{ doctor.consultationFee }} DT</b></small>}</div><div class="doctor-card-actions"><button class="outline-btn" (click)="openDoctor(doctor)">{{ t('Voir le profil','عرض الملف') }}</button><button class="book-btn" (click)="openDoctor(doctor)">{{ t('Rendez-vous','موعد') }} ↗</button></div></article></div>
+        <div class="doctor-grid"><article class="doctor-card" *ngFor="let doctor of visibleDoctors"><div class="doctor-card-top"><div class="doctor-avatar" [style.background]="doctor.color">@if (doctor.photo && !failedPhotos().has(doctor.id)) {<img class="dl-photo" [src]="doctor.photo" alt="" loading="lazy" (error)="photoFailed(doctor.id)">} @else { {{ doctor.initials }} }<span class="avatar-online"></span></div><button class="favorite" (click)="toggleFavorite(doctor.id)" [class.saved]="favorites().includes(doctor.id)" [attr.aria-label]="'Favori ' + doctor.name">{{ favorites().includes(doctor.id) ? '♥' : '♡' }}</button></div>@if (doctor.verified) {<div class="verified-label"><span>✓</span> {{ t('PROFIL VÉRIFIÉ','ملف موثق') }}</div>}@if (doctor.isDemo || doctor.fromOsm) {<div class="dl-badges">@if (doctor.isDemo) {<span class="dl-badge" [title]="t('Profil fictif de démonstration','ملف تجريبي وهمي')">{{ t('Démo','تجريبي') }}</span>}@if (doctor.fromOsm) {<span class="dl-badge osm" [title]="t('Praticien réel, fiche publique OpenStreetMap : pas encore inscrit sur SehhaTN','ممارس حقيقي، بطاقة عامة من OpenStreetMap: غير مسجل بعد')">OpenStreetMap</span>}</div>}<h3>{{ doctor.name }}</h3><p class="doctor-specialty">{{ doctorService.specialtyLabel(doctor.specialty, lang) }}</p><p class="doctor-place">⌖ &nbsp;{{ doctor.city }} <span>·</span> {{ doctor.distanceKm !== null ? formatKm(doctor.distanceKm) : t('Tunisie','تونس') }}</p><div class="doctor-rating">@if (doctor.reviews>0) {<b>★ {{ doctor.rating }}</b><span>{{ doctor.reviews }} {{ t('avis','آراء') }}</span>} @else {<span>{{ t('Pas encore d’avis','لا توجد آراء بعد') }}</span>}<span class="rating-spacer"></span>@if (doctor.consultationFee !== null) {<small><b>{{ doctor.consultationFee }} DT</b></small>}</div><div class="doctor-card-actions"><button class="outline-btn" (click)="openDoctor(doctor)">{{ t('Voir le profil','عرض الملف') }}</button>@if (!doctor.fromOsm) {<button class="book-btn" (click)="openDoctor(doctor)">{{ t('Rendez-vous','موعد') }} ↗</button>} @else if (doctor.phone) {<a class="book-btn" [href]="tel(doctor.phone)">☎ {{ t('Appeler','اتصل') }}</a>}</div></article></div>
         @if (visibleDoctors.length < filteredDoctors.length) { <div class="dl-more"><button class="outline-btn" (click)="pageSize = pageSize + 24">{{ t('Afficher plus','عرض المزيد') }} ({{ filteredDoctors.length - visibleDoctors.length }})</button></div> }
         <div class="empty-state" *ngIf="filteredDoctors.length===0 && !doctorService.loading() && !doctorService.error()"><span>⌕</span><h3>{{ t('Aucun médecin ne correspond','لا يوجد طبيب مطابق') }}</h3><p>{{ t('Essayez une autre spécialité, ville ou recherche.','جرّب تخصصاً أو مدينة أو بحثاً مختلفاً.') }}</p><button class="outline-btn" (click)="resetFilters()">{{ t('Effacer les filtres','مسح المرشحات') }}</button></div></section>
 
@@ -74,9 +75,15 @@ function viewFromUrl(url: string): View {
   .dl-photo { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; display: block; }
   .dl-more { display: flex; justify-content: center; margin-top: 20px; }
   .dl-more button { padding: 10px 20px; border-radius: 12px; }
+  .msg-btn { position: relative; font-size: 16px; }
+  .msg-badge { position: absolute; top: -6px; inset-inline-end: -6px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: #d93025; color: #fff; font: 800 10px/18px system-ui, sans-serif; text-align: center; }
+  .dl-badges { display: flex; gap: 6px; margin: 2px 0 4px; }
+  .dl-badge { font-size: 10px; font-weight: 800; letter-spacing: .04em; padding: 3px 8px; border-radius: 999px; background: var(--surface2); color: var(--text2); }
+  .dl-badge.osm { background: #e6f4ea; color: #1e6b3a; }
+  a.book-btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
 `] })
 export class AppComponent {
-  firstName(name: string) { return name.trim().split(/\s+/)[0]; }
+  firstName(name: string) { return name.trim().replace(/^(dr|pr)\.?\s+/i, '').split(/\s+/)[0]; }
   mobileOpen = false; searchText = ''; specialtyFilter = ''; cityFilter = ''; cnamOnly = false; teleOnly = false;
   sortBy: 'default' | 'rating' | 'fee' | 'experience' = 'default'; pageSize = 24;
   specialties = SPECIALTIES; cities = GOVERNORATES;
@@ -87,6 +94,7 @@ export class AppComponent {
   ];
   doctorService = inject(DoctorService);
   auth = inject(AuthService);
+  messages = inject(MessagesService);
   private router = inject(Router);
   langService = inject(LangService);
   readonly dark = signal(this.readTheme());
@@ -158,8 +166,10 @@ export class AppComponent {
     this.router.navigate(['/doctors'], { queryParams: { specialty: f.specialty || null, governorate: f.governorate || null, q: f.name || null } });
   }
   openDoctor(d: Doctor) { this.router.navigate(['/doctors', d.id]); }
+  openMessages() { this.mobileOpen = false; this.router.navigateByUrl('/messages'); }
   resetFilters() { this.searchText=''; this.specialtyFilter=''; this.cityFilter=''; this.cnamOnly=false; this.teleOnly=false; }
   formatKm(k: number) { return k < 1 ? `${Math.round(k * 1000)} m` : `${k.toFixed(1)} km`; }
+  tel(phone: string) { return 'tel:' + phone.replace(/[^\d+]/g, ''); }
   photoFailed(id: number) { this.failedPhotos.update((s) => new Set(s).add(id)); }
 
   /** /doctors?specialty=…&governorate=…&q=… : filtres venant de l'accueil, du guide ou d'une orientation. */

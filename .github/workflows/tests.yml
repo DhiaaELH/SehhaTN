@@ -1,0 +1,56 @@
+name: Tests
+
+# À chaque push et pull request : tests du backend sur une base PostgreSQL neuve, et compilation du frontend.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (API + base de données)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: sehhatn
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/sehhatn
+      JWT_SECRET: secret-de-ci-uniquement-pour-les-tests-0123456789
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Installation
+        run: npm ci
+      - name: Schéma, référentiels, données réelles et démo
+        run: npm run db:seed
+      - name: Tests (moteur d'orientation, import OSM, API, messagerie, administration, documents, rappels)
+        run: npm run test:backend
+
+  frontend:
+    name: Frontend (compilation de production)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Installation
+        run: npm ci
+      - name: Compilation
+        run: npm run build

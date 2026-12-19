@@ -9,7 +9,11 @@ export interface SuggestedDoctor {
   id: number; name: string; specialty: string; city: string; governorate: string; photo_url: string | null;
   consultation_fee: number | null; verified: boolean; teleconsultation: boolean; rating: number; review_count: number;
 }
-export interface Protocol { version: string; basis: string; reviewed_by: string | null; reviewed_on: string | null }
+export interface Protocol {
+  version: string; basis: string; reviewed_by: string | null; reviewed_on: string | null;
+  /** Avancement de la relecture médicale (éléments validés / total). */
+  review_progress?: { approved: number; total: number } | null;
+}
 export interface Outcome {
   level: number;
   level_key: 'self_care' | 'pharmacist' | 'consult' | 'consult_today' | 'urgent' | 'emergency';

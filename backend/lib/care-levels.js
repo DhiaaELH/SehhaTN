@@ -57,11 +57,10 @@ const HISTORY = [
   { key: 'recent_surgery',  fr: 'Opération il y a moins d’un mois',       ar: 'عملية جراحية منذ أقل من شهر' },
 ];
 
-/** Cadre de la méthode, affiché dans l'application. `review` reste vide tant qu'aucun professionnel de santé n'a relu le contenu :
- *  renseignez reviewed_by et reviewed_on (ex. 'Dr Prénom Nom, médecin généraliste', '2026-12-01') pour afficher la mention de relecture. */
+/** Cadre de la méthode, affiché dans l'application. La mention « Relu par » vient de la relecture médicale
+ *  (table content_reviews, page /relecture) : elle n'apparaît que lorsque tout le contenu a été validé par un médecin. */
 const PROTOCOL = {
   version: '2026-11',
-  review: { reviewed_by: null, reviewed_on: null },
   basis_fr: 'Méthode inspirée des protocoles de tri téléphonique (principe NHS 111, régulation médicale du SAMU) : les signes d’alerte d’abord, puis le niveau de soins selon les symptômes, l’âge, la grossesse, la durée, l’intensité et les antécédents.',
   basis_ar: 'منهج مستوحى من بروتوكولات الفرز الهاتفي (مبدأ NHS 111 والتنظيم الطبي للإسعاف): علامات الخطر أولاً، ثم مستوى الرعاية حسب الأعراض والعمر والحمل والمدة والشدة والسوابق.',
 };

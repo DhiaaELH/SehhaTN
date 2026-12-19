@@ -152,9 +152,15 @@ function yesNo(raw) {
 
 /* ------------------------------------------------------------- évaluation */
 
-/** Cadre de la méthode et mention de relecture, envoyés avec chaque résultat. */
-function protocolFor(lang) {
-  return { version: PROTOCOL.version, basis: lang === 'ar' ? PROTOCOL.basis_ar : PROTOCOL.basis_fr, reviewed_by: PROTOCOL.review.reviewed_by, reviewed_on: PROTOCOL.review.reviewed_on };
+/** Cadre de la méthode et état de la relecture médicale (kb.review), envoyés avec chaque résultat.
+ *  « Relu par » n'est affiché que lorsque tous les éléments ont été validés par un médecin relecteur. */
+function protocolFor(lang, review) {
+  const complete = !!review && review.total > 0 && review.approved === review.total;
+  return {
+    version: PROTOCOL.version, basis: lang === 'ar' ? PROTOCOL.basis_ar : PROTOCOL.basis_fr,
+    reviewed_by: complete ? review.reviewers : null, reviewed_on: complete ? review.last_reviewed_on : null,
+    review_progress: review ? { approved: review.approved, total: review.total } : null,
+  };
 }
 
 const byKey = (list) => new Map(list.map((x) => [x.key, x]));
@@ -289,7 +295,7 @@ function evaluate(kb, input) {
     action: lang === 'ar' ? info.action_ar : info.action_fr,
     reasons: [...new Set(reasons)],
     factors,
-    protocol: protocolFor(lang),
+    protocol: protocolFor(lang, kb.review),
     specialty,
     red_flags: positive.map((f) => f.key),
     advice,
@@ -487,7 +493,7 @@ function catalog(kb, lang = 'fr') {
       })),
     })).filter((c) => c.symptoms.length),
     history: HISTORY.map((h) => ({ key: h.key, label: lang === 'ar' ? h.ar : h.fr })),
-    protocol: protocolFor(lang),
+    protocol: protocolFor(lang, kb.review),
     red_flags: Object.fromEntries(kb.redFlags.map((f) => [f.key, { question: L(f, 'question'), level: f.level, context: FLAG_CONTEXT[f.key] ? f.key : null }])),
   };
 }

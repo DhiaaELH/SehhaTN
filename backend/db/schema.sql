@@ -294,3 +294,68 @@ CREATE TABLE IF NOT EXISTS contact_messages (
 
 -- Utilisateurs de démonstration (patients fictifs auteurs des avis de démo)
 ALTER TABLE users ADD COLUMN IF NOT EXISTS is_demo BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- ---------- Données réelles OpenStreetMap (voir db/import-osm.js) ----------
+-- Provenance d'une fiche : saisie sur SehhaTN, ou importée d'OpenStreetMap (© contributeurs OSM, licence ODbL).
+-- Un cabinet importé est une fiche publique « non revendiquée » : sans compte ni agenda, il n'est pas réservable en ligne.
+ALTER TABLE doctors    ADD COLUMN IF NOT EXISTS source  TEXT NOT NULL DEFAULT 'sehhatn' CHECK (source IN ('sehhatn', 'osm'));
+ALTER TABLE doctors    ADD COLUMN IF NOT EXISTS osm_url TEXT;
+ALTER TABLE facilities ADD COLUMN IF NOT EXISTS source  TEXT NOT NULL DEFAULT 'sehhatn' CHECK (source IN ('sehhatn', 'osm'));
+ALTER TABLE facilities ADD COLUMN IF NOT EXISTS osm_url TEXT;
+CREATE INDEX IF NOT EXISTS doctors_source_idx ON doctors (source);
+
+-- ---------- Messagerie patient ↔ médecin ----------
+-- Une conversation = un couple (médecin, patient) ayant au moins un rendez-vous en commun (vérifié par l'API).
+CREATE TABLE IF NOT EXISTS messages (
+  id         BIGSERIAL PRIMARY KEY,
+  doctor_id  INTEGER NOT NULL REFERENCES doctors(id) ON DELETE CASCADE,
+  patient_id INTEGER NOT NULL REFERENCES users(id)   ON DELETE CASCADE,
+  sender     TEXT NOT NULL CHECK (sender IN ('patient', 'doctor')),
+  body       TEXT NOT NULL CHECK (char_length(body) BETWEEN 1 AND 2000),
+  read_at    TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS messages_thread_idx  ON messages (doctor_id, patient_id, id);
+CREATE INDEX IF NOT EXISTS messages_patient_idx ON messages (patient_id, created_at DESC);
+
+-- ---------- Rappels de rendez-vous par e-mail (envoyés une seule fois) ----------
+ALTER TABLE appointments ADD COLUMN IF NOT EXISTS reminder_sent_at TIMESTAMPTZ;
+
+-- ---------- Espace administrateur ----------
+-- Médecin habilité par un administrateur à relire le contenu médical de l'orientation.
+ALTER TABLE users   ADD COLUMN IF NOT EXISTS medical_reviewer BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE doctors ADD COLUMN IF NOT EXISTS verified_at TIMESTAMPTZ;
+
+-- ---------- Ordonnances et résultats d'examens ----------
+-- Une ordonnance est rédigée par un médecin (lignes dans `items`) ; un résultat ou compte rendu est un fichier
+-- (PDF, JPEG ou PNG, 5 Mo maximum) ajouté par le patient ou par un médecin qui le suit.
+CREATE TABLE IF NOT EXISTS medical_documents (
+  id         SERIAL PRIMARY KEY,
+  patient_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  doctor_id  INTEGER REFERENCES doctors(id) ON DELETE SET NULL,          -- médecin auteur, NULL si ajouté par le patient
+  kind       TEXT NOT NULL CHECK (kind IN ('prescription', 'lab_result', 'imaging', 'report', 'other')),
+  title      TEXT NOT NULL CHECK (char_length(title) BETWEEN 1 AND 120),
+  notes      TEXT CHECK (char_length(notes) <= 2000),
+  items      JSONB,                                                     -- lignes d'ordonnance
+  file_name  TEXT CHECK (char_length(file_name) <= 150),
+  mime_type  TEXT CHECK (mime_type IN ('application/pdf', 'image/jpeg', 'image/png')),
+  size_bytes INTEGER CHECK (size_bytes BETWEEN 1 AND 5242880),
+  content    BYTEA,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CHECK ((content IS NULL) = (mime_type IS NULL)),
+  CHECK (kind <> 'prescription' OR items IS NOT NULL)
+);
+CREATE INDEX IF NOT EXISTS medical_documents_patient_idx ON medical_documents (patient_id, created_at DESC);
+
+-- ---------- Relecture médicale du contenu de l'orientation ----------
+-- Chaque symptôme, signe d'alerte et affection est validé (ou signalé à corriger) par un médecin relecteur.
+CREATE TABLE IF NOT EXISTS content_reviews (
+  item_type     TEXT NOT NULL CHECK (item_type IN ('symptom', 'red_flag', 'condition')),
+  item_key      TEXT NOT NULL,
+  status        TEXT NOT NULL CHECK (status IN ('approved', 'needs_change')),
+  comment       TEXT CHECK (char_length(comment) <= 1000),
+  reviewer_id   INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  reviewer_name TEXT NOT NULL,
+  reviewed_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (item_type, item_key)
+);

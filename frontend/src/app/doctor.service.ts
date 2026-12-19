@@ -46,6 +46,8 @@ export interface ApiDoctor {
   services?: string[];
   teleconsultation?: boolean;
   is_demo?: boolean;
+  source?: 'sehhatn' | 'osm';
+  osm_url?: string | null;
   rating?: number;
   review_count?: number;
   distance_km?: number | null;
@@ -80,6 +82,9 @@ export type Doctor = {
   services: string[];
   teleconsultation: boolean;
   isDemo: boolean;
+  /** Fiche publique importée d'OpenStreetMap : praticien réel, sans compte SehhaTN (pas de réservation en ligne). */
+  fromOsm: boolean;
+  osmUrl: string;
   distanceKm: number | null;
 };
 
@@ -119,6 +124,8 @@ export function toDoctor(d: ApiDoctor): Doctor {
     services: d.services ?? [],
     teleconsultation: !!d.teleconsultation,
     isDemo: !!d.is_demo,
+    fromOsm: d.source === 'osm',
+    osmUrl: d.osm_url ?? '',
     distanceKm: d.distance_km ?? null,
   };
 }

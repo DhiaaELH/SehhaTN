@@ -55,16 +55,31 @@ html[data-theme='dark'] .page-intro h1 { color: #001d3e; }
 html[data-theme='dark'] .page-intro p { color: #455a6e; }
 html[data-theme='dark'] .page-intro .section-kicker { color: #00788a; }
 
-/* ===== Accueil : les tuiles « sautent » aussi au survol / au toucher sur petit écran ===== */
+/* ===== Accueil : sur écran tactile ou étroit, les tuiles « sautent » comme au survol sur ordinateur =====
+   La classe .pop est posée au toucher et, sur mobile, une tuile après l'autre quand elles apparaissent. */
+.hm-tiles .hm-tile.pop { flex-grow: 1.7; transform: translateY(-8px); box-shadow: 0 26px 46px rgba(11, 50, 94, .3); z-index: 2; }
+.hm-tiles:has(.hm-tile.pop) .hm-tile:not(.pop) { flex-grow: .8; }
+.hm-tile.pop::before { opacity: 1; }
+.hm-tile.pop::after { transform: scale(1.35); }
+.hm-tile.pop .hm-tile-ico { transform: scale(1.1) rotate(-6deg); }
+.hm-tile.pop .hm-tile-art { transform: rotate(0) scale(1.12); opacity: .26; }
+.hm-tile.pop .hm-tile-desc { max-height: 80px; opacity: 1; }
+.hm-tile.pop .hm-tile-go { transform: none; opacity: 1; }
 @media (max-width: 860px) {
-  .hm-tiles .hm-tile { transition: transform .25s ease, box-shadow .25s ease !important; }
-  .hm-tiles .hm-tile:hover, .hm-tiles .hm-tile:focus-visible, .hm-tiles .hm-tile:active {
-    transform: translateY(-6px) scale(1.03) !important;
-    box-shadow: 0 18px 32px rgba(11, 50, 94, .3) !important;
+  .hm-tiles .hm-tile { transition: transform .35s cubic-bezier(.2, .9, .3, 1.25), box-shadow .3s, filter .3s !important; }
+  .hm-tiles .hm-tile:hover, .hm-tiles .hm-tile:focus-visible, .hm-tiles .hm-tile.pop {
+    transform: translateY(-8px) scale(1.05) !important;
+    box-shadow: 0 22px 38px rgba(11, 50, 94, .35) !important;
     z-index: 2;
   }
+  /* Les autres tuiles reculent légèrement, comme elles rétrécissent sur ordinateur */
+  .hm-tiles:has(.hm-tile:hover, .hm-tile.pop) .hm-tile:not(:hover):not(.pop) { transform: scale(.96) !important; filter: brightness(.9) saturate(.85); }
+  .hm-tiles .hm-tile:hover::before { opacity: 1; }
   .hm-tiles .hm-tile:hover .hm-tile-ico { transform: scale(1.1) rotate(-6deg); }
   .hm-tiles .hm-tile:hover .hm-tile-art { transform: rotate(0) scale(1.12); opacity: .26; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hm-tiles .hm-tile, .hm-tiles .hm-tile.pop { transition: none !important; }
 }
 
 /* ===== Mobile : l'en-tête tient dans l'écran (le bouton du menu n'est plus coupé) ===== */

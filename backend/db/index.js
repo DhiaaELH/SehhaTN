@@ -8,7 +8,9 @@ if (!process.env.DATABASE_URL) {
 }
 
 const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
+  // Neon fournit « sslmode=require », que pg applique déjà comme « verify-full » : on l'écrit explicitement
+  // (même niveau de sécurité, sans l'avertissement de pg à chaque démarrage).
+  connectionString: process.env.DATABASE_URL.replace(/\bsslmode=(require|prefer|verify-ca)\b/, 'sslmode=verify-full'),
   max: Number(process.env.DB_POOL_MAX) || 10,
   idleTimeoutMillis: 30_000,
   connectionTimeoutMillis: 10_000,

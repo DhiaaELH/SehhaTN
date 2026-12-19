@@ -3,8 +3,27 @@ const { z } = require('zod');
 const pool = require('../db');
 const { requireAuth, requireRole } = require('../middleware/auth');
 const S = require('../lib/schedule');
+const { sendInBackground } = require('../lib/mailer');
+const emails = require('../lib/emails');
 
 const router = express.Router();
+
+/** Détails d'un rendez-vous pour les e-mails (adresses du patient et du médecin s'il a un compte). */
+async function details(id) {
+  const { rows: [a] } = await pool.query(
+    `SELECT a.id, a.starts_at, a.note, a.doctor_id, d.name AS doctor_name, d.specialty, d.address, d.city, d.phone,
+            p.name AS patient_name, p.email AS patient_email, du.email AS doctor_email
+       FROM appointments a JOIN doctors d ON d.id = a.doctor_id JOIN users p ON p.id = a.patient_id
+       LEFT JOIN users du ON du.id = d.user_id
+      WHERE a.id = $1`, [id]);
+  return a;
+}
+
+/** E-mails envoyés après la réponse : une panne de messagerie ne bloque jamais la réservation ni l'annulation. */
+function notify(id, build) {
+  details(id).then((a) => { if (a) for (const [to, mail] of build(a)) if (to) sendInBackground({ to, ...mail }); })
+    .catch((err) => console.error('[e-mail] rendez-vous', id, ':', err.message));
+}
 
 const bookSchema = z.object({
   doctor_id: z.number({ error: 'Médecin invalide' }).int().positive(),
@@ -23,9 +42,12 @@ router.post('/', requireAuth, requireRole('patient'), async (req, res) => {
   const { doctor_id, note } = parsed.data;
   const startMs = new Date(parsed.data.starts_at).getTime();
 
-  const { rows } = await pool.query('SELECT id, slot_minutes FROM doctors WHERE id = $1', [doctor_id]);
+  const { rows } = await pool.query('SELECT id, slot_minutes, source FROM doctors WHERE id = $1', [doctor_id]);
   const doc = rows[0];
   if (!doc) return res.status(404).json({ error: 'Médecin introuvable' });
+  if (doc.source === 'osm') {
+    return res.status(409).json({ error: 'Ce praticien n’a pas encore de compte SehhaTN : appelez directement le cabinet.' });
+  }
 
   if (!S.inBookingWindow(startMs)) {
     return res.status(400).json({ error: 'Ce créneau n’est pas réservable (2 h à l’avance minimum, 30 jours maximum)' });
@@ -51,6 +73,7 @@ router.post('/', requireAuth, requireRole('patient'), async (req, res) => {
       [doc.id, req.user.id, new Date(startMs), new Date(startMs + doc.slot_minutes * 60000), note ?? null]
     );
     res.status(201).json(ins.rows[0]);
+    notify(ins.rows[0].id, (a) => [[a.patient_email, emails.bookingConfirmed(a)], [a.doctor_email, emails.newAppointment(a)]]);
   } catch (err) {
     if (err.code === '23P01' || err.code === '23505') {      // exclusion / unicité : créneau pris entre-temps
       return res.status(409).json({ error: 'Ce créneau vient d’être pris, choisis-en un autre' });
@@ -120,6 +143,9 @@ router.patch('/:id', requireAuth, async (req, res) => {
   );
   if (!upd.rows[0]) return res.status(409).json({ error: 'Ce rendez-vous n’est plus actif' });
   res.json(upd.rows[0]);
+  if (status === 'cancelled') {
+    notify(id, (a) => [isDoctor ? [a.patient_email, emails.cancelled(a, true)] : [a.doctor_email, emails.cancelled(a, false)]]);
+  }
 });
 
 module.exports = router;

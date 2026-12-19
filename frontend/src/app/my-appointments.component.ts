@@ -1,14 +1,16 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
+import { Router } from '@angular/router';
 import { AuthService } from './auth.service';
 import { Appointment, AppointmentService, formatWhen } from './appointment.service';
 import { ApiError } from './auth.service';
 import { HealthCardService, SharedHealthCard } from './health-card.service';
+import { MedicalDocumentsComponent } from './medical-documents.component';
 
 @Component({
   selector: 'app-my-appointments',
   standalone: true,
-  imports: [NgTemplateOutlet],
+  imports: [NgTemplateOutlet, MedicalDocumentsComponent],
   styles: [`
     :host { display: block; }
     .error { color: var(--coral); font-size: 11px; margin: 0 0 14px; }
@@ -38,6 +40,7 @@ import { HealthCardService, SharedHealthCard } from './health-card.service';
     .hc ul { margin: 0; padding-inline-start: 18px; font-size: 13px; display: grid; gap: 4px; }
     .hc .sev { color: var(--coral); font-weight: 700; }
     .hc .none { font-size: 12px; color: #748395; margin: 0; }
+    .hc.hc-wide { width: min(100%, 760px); }
   `],
   template: `
     <ng-template #row let-a>
@@ -55,6 +58,10 @@ import { HealthCardService, SharedHealthCard } from './health-card.service';
           }
           @if (isDoctor() && a.patient_id && a.status !== 'cancelled') {
             <button class="mini" (click)="openCard(a)">♡ {{ t('Carte santé', 'البطاقة الصحية') }}</button>
+            <button class="mini" (click)="docsFor.set({ id: a.patient_id, name: a.patient_name ?? '' })">℞ {{ t('Ordonnance & dossier', 'الوصفة والملف') }}</button>
+          }
+          @if (isDoctor() ? a.patient_id : a.doctor_id) {
+            <button class="mini" (click)="message(a)">✉ {{ t('Message', 'رسالة') }}</button>
           }
           @if (canClose(a)) {
             <button class="mini" [disabled]="busy() === a.id" (click)="change(a, 'completed')">{{ t('Terminé', 'منتهي') }}</button>
@@ -130,12 +137,33 @@ import { HealthCardService, SharedHealthCard } from './health-card.service';
         </div>
       </div>
     }
+
+    @if (docsFor(); as p) {
+      <div class="hc-back" (click)="docsFor.set(null)">
+        <div class="hc hc-wide" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+          <div class="hc-head">
+            <div><h2>{{ t('Ordonnances et dossier', 'الوصفات والملف') }} — {{ p.name }}</h2>
+              <p>{{ t('Le patient est prévenu par e-mail de tout nouveau document.', 'يتم إعلام المريض عبر البريد بكل وثيقة جديدة.') }}</p></div>
+            <button class="hc-close" (click)="docsFor.set(null)" [attr.aria-label]="t('Fermer', 'إغلاق')">×</button>
+          </div>
+          <app-medical-documents [patientId]="p.id" [lang]="lang()" />
+        </div>
+      </div>
+    }
   `,
 })
 export class MyAppointmentsComponent implements OnInit {
   private api = inject(AppointmentService);
   private auth = inject(AuthService);
   private healthCards = inject(HealthCardService);
+  private router = inject(Router);
+  /** Patient dont le médecin ouvre les ordonnances et le dossier. */
+  readonly docsFor = signal<{ id: number; name: string } | null>(null);
+
+  /** Ouvre la conversation avec l'autre partie du rendez-vous. */
+  message(a: Appointment) {
+    this.router.navigate(['/messages'], { queryParams: { with: this.isDoctor() ? a.patient_id : a.doctor_id } });
+  }
   readonly lang = input<'fr' | 'ar'>('fr');
 
   readonly cardFor = signal<string | null>(null);

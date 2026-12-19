@@ -1,7 +1,7 @@
 import { Injectable, signal } from '@angular/core';
 
 export type Role = 'patient' | 'doctor' | 'admin';
-export interface User { id: number; name: string; email: string; role: Role; }
+export interface User { id: number; name: string; email: string; role: Role; medical_reviewer?: boolean; }
 
 
 const API_URL =
@@ -52,6 +52,19 @@ export class AuthService {
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new ApiError(data.error || 'Erreur serveur', res.status);
     return data as T;
+  }
+
+  /** Téléchargement d'un fichier protégé (document médical) : renvoie son contenu. */
+  async download(path: string): Promise<Blob> {
+    const token = this.token;
+    let res: Response;
+    try {
+      res = await fetch(API_URL + path, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    } catch {
+      throw new ApiError('Impossible de joindre le serveur. Réessaie dans un instant.', 0);
+    }
+    if (!res.ok) throw new ApiError((await res.json().catch(() => ({}))).error || 'Fichier indisponible', res.status);
+    return res.blob();
   }
 
   async register(name: string, email: string, password: string, role: 'patient' | 'doctor') {

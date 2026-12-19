@@ -10,8 +10,10 @@
     "db:seed": "node db/seed.js",
     "db:seed:prod": "node db/seed.js --no-demo",
     "db:remove-demo": "node db/seed.js --remove-demo",
-    "test": "node --test test/triage.test.js && node --test --test-concurrency=1 test/api.test.js test/account.test.js",
-    "test:unit": "node --test test/triage.test.js"
+    "db:import-osm": "node db/import-osm.js",
+    "admin:grant": "node db/admin.js",
+    "test": "node --test test/triage.test.js test/osm.test.js && node --test --test-concurrency=1 test/api.test.js test/account.test.js test/messages.test.js test/platform.test.js",
+    "test:unit": "node --test test/triage.test.js test/osm.test.js"
   },
   "keywords": [],
   "author": "",

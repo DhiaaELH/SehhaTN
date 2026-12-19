@@ -1,0 +1,22 @@
+name: Rappels de rendez-vous
+
+# Toutes les heures : demande à l'API d'envoyer les e-mails de rappel des rendez-vous du lendemain.
+# Un minuteur dans le serveur ne suffirait pas : l'offre gratuite de Render le met en veille.
+# Secret requis dans GitHub (Settings → Secrets and variables → Actions) : CRON_SECRET, identique à celui défini sur Render.
+on:
+  schedule:
+    - cron: '0 * * * *'
+  workflow_dispatch:
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Envoyer les rappels dus
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then echo "CRON_SECRET n'est pas configuré : aucun rappel envoyé."; exit 0; fi
+          # Le premier appel peut réveiller le serveur (jusqu'à une minute) : délai long et nouvelles tentatives
+          curl --fail-with-body --silent --show-error --max-time 120 --retry 3 --retry-delay 20 --retry-all-errors \
+            -X POST -H "Authorization: Bearer $CRON_SECRET" https://sehhatn-api.onrender.com/api/jobs/reminders

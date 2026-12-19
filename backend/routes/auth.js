@@ -24,7 +24,7 @@ function makeToken(user) {
 }
 
 function publicUser(u) {
-  return { id: u.id, name: u.name, email: u.email, role: u.role };
+  return { id: u.id, name: u.name, email: u.email, role: u.role, medical_reviewer: !!u.medical_reviewer };
 }
 
 // POST /api/auth/register
@@ -73,11 +73,11 @@ router.post('/login', async (req, res) => {
 // GET /api/auth/me  (nécessite le token)
 router.get('/me', requireAuth, async (req, res) => {
   const { rows } = await pool.query(
-    'SELECT id, name, email, role FROM users WHERE id = $1',
+    'SELECT id, name, email, role, medical_reviewer FROM users WHERE id = $1',
     [req.user.id]
   );
   if (!rows[0]) return res.status(404).json({ error: 'Utilisateur introuvable' });
-  res.json(rows[0]);
+  res.json(publicUser(rows[0]));
 });
 
 // GET /api/auth/me/export : toutes mes données (droit d'accès et de portabilité)
@@ -124,6 +124,15 @@ router.get('/me/export', requireAuth, async (req, res) => {
     health_card_access_log: accessLog,
     contact_messages: await q(
       'SELECT id, topic, message, status, created_at FROM contact_messages WHERE user_id = $1 ORDER BY created_at DESC'),
+    // Messagerie : en tant que patient, et en tant que médecin si le compte a une fiche
+    messages: await q(
+      `SELECT m.created_at, m.sender, m.body, m.read_at, d.name AS doctor_name, u.name AS patient_name
+         FROM messages m JOIN doctors d ON d.id = m.doctor_id JOIN users u ON u.id = m.patient_id
+        WHERE m.patient_id = $1 OR d.user_id = $1 ORDER BY m.created_at`),
+    // Ordonnances et documents (les fichiers eux-mêmes se téléchargent un par un depuis l'espace personnel)
+    medical_documents: await q(
+      `SELECT m.created_at, m.kind, m.title, m.notes, m.items, m.file_name, m.mime_type, m.size_bytes, d.name AS doctor_name
+         FROM medical_documents m LEFT JOIN doctors d ON d.id = m.doctor_id WHERE m.patient_id = $1 ORDER BY m.created_at`),
   };
   res.set('Cache-Control', 'no-store');
   res.set('Content-Disposition', 'attachment; filename="sehhatn-mes-donnees.json"');

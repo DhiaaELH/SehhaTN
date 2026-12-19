@@ -1,4 +1,6 @@
-import { Component, computed, input, output, signal } from '@angular/core';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { Router } from '@angular/router';
+import { AuthService } from './auth.service';
 import type { Doctor } from './doctor.service';
 import { SlotPickerComponent } from './slot-picker.component';
 import { MapComponent, MapMarker } from './map.component';
@@ -94,6 +96,8 @@ import { DoctorReviewsComponent } from './doctor-reviews.component';
     .dp-mt { margin-top: 20px !important; }
     .dp-map { margin-top: 4px; }
     .dp-approx { color: var(--muted); font-size: 11px; }
+    .dp-osm { margin: 0 0 12px; font-size: 13px; line-height: 1.55; color: var(--text2); }
+    .dp-demo a { color: var(--teal); font-weight: 700; }
     .dp-demo { margin: 12px 0 0; padding: 10px 12px; border-radius: 10px; background:var(--surface2); color: var(--text2); font-size: 11px; line-height: 1.5; }
     /* ---------- apparition douce ---------- */
     .dp-rise { animation: rise .6s ease both; }
@@ -127,6 +131,8 @@ import { DoctorReviewsComponent } from './doctor-reviews.component';
           <div>
             @if (doctor().verified) {
               <span class="dp-chip dp-chip-ok">✓ {{ t('Profil vérifié', 'ملف موثق') }}</span>
+            } @else if (doctor().fromOsm) {
+              <span class="dp-chip">{{ t('Fiche publique OpenStreetMap', 'بطاقة عامة من OpenStreetMap') }}</span>
             } @else {
               <span class="dp-chip">{{ t('Profil en attente de vérification', 'ملف قيد التحقق') }}</span>
             }
@@ -222,14 +228,19 @@ import { DoctorReviewsComponent } from './doctor-reviews.component';
               @if (doctor().consultationFee !== null) { <b>{{ doctor().consultationFee }} <small>DT</small></b> }
               @else { <span>{{ t('Tarif non communiqué', 'السعر غير محدد') }}</span> }
             </div>
-            <button class="dp-btn dp-btn-main" (click)="openBooking()">
-              {{ t('Prendre rendez-vous', 'حجز موعد') }}
-            </button>
-            <button class="dp-btn dp-btn-soft" (click)="soon(t('La messagerie arrive bientôt.', 'المراسلة قريباً.'))">
-              {{ t('Envoyer un message', 'إرسال رسالة') }}
-            </button>
-            @if (phoneHref()) {
-              <a class="dp-btn dp-btn-soft" [href]="phoneHref()">☎ {{ doctor().phone }}</a>
+            @if (doctor().fromOsm) {
+              <p class="dp-osm">{{ t('Ce praticien n’est pas encore inscrit sur SehhaTN : la prise de rendez-vous en ligne n’est pas disponible. Appelez directement le cabinet.', 'هذا المختص غير مسجل بعد في SehhaTN: الحجز عبر الإنترنت غير متاح. اتصل مباشرة بالعيادة.') }}</p>
+              @if (phoneHref()) { <a class="dp-btn dp-btn-main" [href]="phoneHref()">☎ {{ doctor().phone }}</a> }
+            } @else {
+              <button class="dp-btn dp-btn-main" (click)="openBooking()">
+                {{ t('Prendre rendez-vous', 'حجز موعد') }}
+              </button>
+              <button class="dp-btn dp-btn-soft" (click)="message()">
+                {{ t('Envoyer un message', 'إرسال رسالة') }}
+              </button>
+              @if (phoneHref()) {
+                <a class="dp-btn dp-btn-soft" [href]="phoneHref()">☎ {{ doctor().phone }}</a>
+              }
             }
             @if (notice()) { <p class="dp-notice" role="status">{{ notice() }}</p> }
             <p class="dp-address">
@@ -244,6 +255,12 @@ import { DoctorReviewsComponent } from './doctor-reviews.component';
           </div>
           @if (doctor().isDemo) {
             <p class="dp-demo">ⓘ {{ t('Profil de démonstration : les informations de ce praticien sont fictives.', 'ملف تجريبي: معلومات هذا المختص وهمية.') }}</p>
+          }
+          @if (doctor().fromOsm) {
+            <p class="dp-demo">ⓘ {{ t('Praticien réel : informations publiques issues des données ouvertes © contributeurs OpenStreetMap. Vérifiez-les en appelant le cabinet.', 'ممارس حقيقي: معلومات عامة من البيانات المفتوحة © مساهمو OpenStreetMap. تحقق منها بالاتصال بالعيادة.') }}
+              @if (doctor().osmUrl) { <a [href]="doctor().osmUrl" target="_blank" rel="noopener noreferrer">{{ t('Voir la fiche OSM ↗', 'عرض بطاقة OSM ↗') }}</a> }
+              <br><a href="account" (click)="$event.preventDefault(); claim()">{{ t('Vous êtes ce praticien ? Créez votre compte médecin.', 'هل أنت هذا المختص؟ أنشئ حسابك كطبيب.') }}</a>
+            </p>
           }
         </aside>
       </div>
@@ -267,6 +284,17 @@ openBooking() {
     this.doctor().languages.map((l) => ({ 'Français': 'FR', 'Arabe': 'AR', 'Anglais': 'EN' } as Record<string, string>)[l] ?? l).join(' · '));
 
   soon(message: string) { this.notice.set(message); }
+  private router = inject(Router);
+  private auth = inject(AuthService);
+  claim() { this.router.navigateByUrl('/account'); }
+
+  /** La messagerie s'ouvre pour un patient connecté ; le serveur vérifie qu'un rendez-vous les relie. */
+  message() {
+    const u = this.auth.user();
+    if (!u) return this.soon(this.t('Connectez-vous en tant que patient pour écrire à ce médecin.', 'سجل الدخول كمريض لمراسلة هذا الطبيب.'));
+    if (u.role !== 'patient') return this.soon(this.t('La messagerie relie un patient à ses médecins.', 'تربط المراسلة المريض بأطبائه.'));
+    this.router.navigate(['/messages'], { queryParams: { with: this.doctor().id } });
+  }
 
   readonly phoneHref = computed(() => {
     const digits = this.doctor().phone.replace(/[^\d+]/g, '');

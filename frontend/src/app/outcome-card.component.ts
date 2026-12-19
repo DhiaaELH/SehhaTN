@@ -91,7 +91,7 @@ import type { Outcome } from './triage.service';
         <details class="oc-method">
           <summary>{{ t('Méthode et relecture', 'المنهج والمراجعة') }}</summary>
           <p>{{ pr.basis }}</p>
-          <p>{{ pr.reviewed_by ? t('Relu par ', 'تمت المراجعة من طرف ') + pr.reviewed_by + (pr.reviewed_on ? ' · ' + pr.reviewed_on : '') : t('Ce contenu n’a pas encore été relu par un professionnel de santé : il ne remplace jamais un avis médical.', 'لم يراجع مختص في الصحة هذا المحتوى بعد: ولا يغني أبداً عن رأي الطبيب.') }}</p>
+          <p>{{ pr.reviewed_by ? t('Relu par ', 'تمت المراجعة من طرف ') + pr.reviewed_by + (pr.reviewed_on ? ' · ' + pr.reviewed_on : '') : t('Ce contenu n’a pas encore été relu par un professionnel de santé : il ne remplace jamais un avis médical.', 'لم يراجع مختص في الصحة هذا المحتوى بعد: ولا يغني أبداً عن رأي الطبيب.') }}@if (!pr.reviewed_by && pr.review_progress?.approved) { {{ t(' Relecture médicale en cours : ', ' المراجعة الطبية جارية: ') + pr.review_progress.approved + ' / ' + pr.review_progress.total + t(' éléments validés.', ' عنصراً تمت المصادقة عليه.') }} }</p>
         </details>
       }
 

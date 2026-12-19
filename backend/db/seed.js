@@ -1,7 +1,7 @@
 /** Remplit la base : référentiels (spécialités, base de connaissances santé) et données de démonstration.
  *
- *   npm run db:seed                 schéma + référentiels + démo
- *   npm run db:seed -- --no-demo    schéma + référentiels seulement (production avec de vrais utilisateurs)
+ *   npm run db:seed                 schéma + référentiels + données réelles OpenStreetMap + démo
+ *   npm run db:seed -- --no-demo    schéma + référentiels + données réelles, sans démo (production avec de vrais utilisateurs)
  *   npm run db:seed -- --remove-demo   supprime toutes les données marquées is_demo
  *
  *  Idempotent : chaque ligne a une clé stable (slug, key, seed_key, email), on peut relancer sans doublons.
@@ -14,6 +14,7 @@ const pool = require('./index');
 const { withTransaction } = require('./index');
 const specialties = require('./seed-data/specialties');
 const demo = require('./seed-data/demo');
+const { importOsm } = require('./import-osm');
 
 const args = new Set(process.argv.slice(2));
 
@@ -157,21 +158,7 @@ async function seedDemo(client) {
     [JSON.stringify(reviews)]
   );
 
-  const facilities = demo.facilities();
-  await client.query(
-    `INSERT INTO facilities (seed_key, type, name, governorate, city, address, phone, latitude, longitude, open_24h, has_emergency,
-                             opening_hours, services, accepts_cnam, photo_url, description, is_public, is_demo)
-     SELECT seed_key, type, name, governorate, city, address, phone, latitude, longitude, open_24h, has_emergency,
-            opening_hours, services, accepts_cnam, photo_url, description, is_public, TRUE
-       FROM json_populate_recordset(NULL::facilities, $1)
-     ON CONFLICT (seed_key) DO UPDATE SET type = EXCLUDED.type, name = EXCLUDED.name, governorate = EXCLUDED.governorate,
-       city = EXCLUDED.city, address = EXCLUDED.address, phone = EXCLUDED.phone, latitude = EXCLUDED.latitude,
-       longitude = EXCLUDED.longitude, open_24h = EXCLUDED.open_24h, has_emergency = EXCLUDED.has_emergency,
-       opening_hours = EXCLUDED.opening_hours, services = EXCLUDED.services, accepts_cnam = EXCLUDED.accepts_cnam,
-       photo_url = EXCLUDED.photo_url, description = EXCLUDED.description, is_public = EXCLUDED.is_public, is_demo = TRUE`,
-    [JSON.stringify(facilities)]
-  );
-  console.log(`✓ démo : ${doctors.length} médecins, ${reviews.length} avis, ${facilities.length} lieux de soins, ${patients.length} patients fictifs`);
+  console.log(`✓ démo : ${doctors.length} médecins, ${reviews.length} avis, ${patients.length} patients fictifs`);
 
   // Comptes de connexion de démonstration (facultatifs)
   const password = process.env.SEED_DEMO_PASSWORD;
@@ -206,6 +193,7 @@ async function main() {
     await withTransaction(removeDemo);
   } else {
     await withTransaction(seedReference);
+    await withTransaction((client) => importOsm(client));          // lieux de soins et cabinets réels (OpenStreetMap)
     if (!args.has('--no-demo')) await withTransaction(seedDemo);
   }
   await pool.end();

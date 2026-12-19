@@ -20,7 +20,8 @@ const FILTERS: { key: string; icon: string; fr: string; ar: string; types: FType
   { key: 'all', icon: '✚', fr: 'Tout', ar: 'الكل', types: ['pharmacy', 'clinic', 'hospital', 'laboratory', 'radiology', 'health_center'] },
   { key: 'pharmacy', icon: '⚕', fr: 'Pharmacies', ar: 'الصيدليات', types: ['pharmacy'] },
   { key: 'night', icon: '☾', fr: 'Pharmacies de nuit', ar: 'صيدليات الليل', types: ['pharmacy'], open24: true },
-  { key: 'hospital', icon: 'H', fr: 'Urgences & hôpitaux', ar: 'المستشفيات والاستعجالي', types: ['hospital', 'clinic'], emergency: true },
+  // Tous les hôpitaux et cliniques (le service d'urgences n'est pas toujours renseigné dans les données ouvertes)
+  { key: 'hospital', icon: 'H', fr: 'Urgences & hôpitaux', ar: 'المستشفيات والاستعجالي', types: ['hospital', 'clinic'] },
   { key: 'clinic', icon: '＋', fr: 'Cliniques', ar: 'المصحات', types: ['clinic'] },
   { key: 'laboratory', icon: '⚗', fr: 'Laboratoires', ar: 'المخابر', types: ['laboratory'] },
   { key: 'radiology', icon: '◎', fr: 'Radiologie', ar: 'الأشعة', types: ['radiology'] },
@@ -64,7 +65,7 @@ const FALLBACK_PHOTO: Record<FType, string> = {
   @if (center(); as c) { <p class="results-line">⌖ {{ c.label }} · {{ loading() ? tr('recherche…','جارٍ البحث…') : places().length + ' ' + tr('lieux dans un rayon de','مكاناً ضمن') + ' ' + radius() + ' km' }}</p> }
   @if (error()) { <div class="facility-status facility-error" role="alert">{{ error() }}</div> }
   @if (center() && !loading()) {
-    <p class="fx-osm" [attr.data-s]="osm()">{{ osm() === 'loading' ? tr('Recherche complémentaire dans OpenStreetMap…','بحث إضافي في OpenStreetMap…') : osm() === 'ok' ? tr('Annuaire SehhaTN + données ouvertes OpenStreetMap','دليل SehhaTN + بيانات OpenStreetMap المفتوحة') : tr('OpenStreetMap ne répond pas pour le moment : seuls les lieux de l’annuaire SehhaTN sont affichés.','OpenStreetMap لا يستجيب حالياً: تُعرض فقط أماكن دليل SehhaTN.') }}</p>
+    <p class="fx-osm">{{ tr('Lieux réels issus des données ouvertes','أماكن حقيقية من البيانات المفتوحة') }} © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">{{ tr('contributeurs OpenStreetMap','مساهمو OpenStreetMap') }}</a></p>
   }
   @if (filter() === 'hospital') { <div class="fx-urgent">☎ {{ tr('Urgence vitale ? N’attendez pas : appelez le SAMU au','حالة طارئة؟ لا تنتظر: اتصل بالإسعاف على') }} <a href="tel:190">190</a></div> }
 
@@ -78,7 +79,7 @@ const FALLBACK_PHOTO: Record<FType, string> = {
             <div class="fx-head"><span class="fx-type" [attr.data-type]="p.type">{{ typeLabel(p.type) }}</span><b class="fx-dist">{{ formatDistance(p.distance_km) }}</b></div>
             <h2>{{ lang() === 'ar' && p.name_ar ? p.name_ar : p.name }}</h2>
             <div class="fx-badges">
-              @if (p.open_24h) { <span class="ok">☾ 24h/24</span> }
+              @if (p.open_24h) { <span class="ok">☾ {{ p.type === 'pharmacy' ? tr('De nuit','ليلية') : '24h/24' }}</span> }
               @if (p.has_emergency) { <span class="warn">{{ tr('Urgences','استعجالي') }}</span> }
               @if (p.accepts_cnam) { <span>CNAM</span> }
               @if (p.is_public) { <span>{{ tr('Public','عمومي') }}</span> }
@@ -102,7 +103,7 @@ const FALLBACK_PHOTO: Record<FType, string> = {
       }
     </div>
   </div>
-  <div class="medical-note"><span>ⓘ</span><p><b>{{ tr('Vérifiez avant de vous déplacer','تحقق قبل التنقل') }}</b><br>{{ tr('Les fiches combinent l’annuaire SehhaTN et les données ouvertes © OpenStreetMap contributors. Horaires et gardes peuvent changer : appelez avant de vous déplacer. Votre position sert uniquement à calculer les distances et n’est pas enregistrée.','تجمع البطاقات بين دليل SehhaTN والبيانات المفتوحة © مساهمو OpenStreetMap. قد تتغير الأوقات والمناوبات: اتصل قبل التنقل. يُستخدم موقعك فقط لحساب المسافات ولا يتم حفظه.') }}</p></div>
+  <div class="medical-note"><span>ⓘ</span><p><b>{{ tr('Vérifiez avant de vous déplacer','تحقق قبل التنقل') }}</b><br>{{ tr('Les lieux proviennent des données ouvertes © contributeurs OpenStreetMap (licence ODbL), importées dans la base SehhaTN. Horaires et gardes peuvent changer : appelez avant de vous déplacer. Votre position sert uniquement à calculer les distances et n’est pas enregistrée.','تأتي الأماكن من البيانات المفتوحة © مساهمو OpenStreetMap (رخصة ODbL)، المستوردة في قاعدة بيانات SehhaTN. قد تتغير الأوقات والمناوبات: اتصل قبل التنقل. يُستخدم موقعك فقط لحساب المسافات ولا يتم حفظه.') }}</p></div>
 </section>`,
   styles: [`
     .fx-search { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 14px; }
@@ -117,9 +118,7 @@ const FALLBACK_PHOTO: Record<FType, string> = {
     .fx-filters button.selected { background:var(--navy-bg); border-color: var(--navy); color: #fff; }
     .fx-filters select { margin-inline-start: auto; height: 36px; border: 1px solid var(--line); border-radius: 10px; padding: 0 8px; background:var(--surface); }
     .fx-osm { margin: -6px 0 12px; font-size: 12px; color: var(--muted); }
-    .fx-osm[data-s="loading"]::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-inline-end: 6px; border-radius: 50%; background: var(--teal); animation: fxp 1s infinite; }
-    .fx-osm[data-s="unavailable"] { color: #8a5a00; }
-    @keyframes fxp { 50% { opacity: .3; } }
+    .fx-osm a { color: inherit; }
     .fx-urgent { margin: 0 0 12px; padding: 10px 14px; border-radius: 12px; background: #fdecec; color: #8b1515; font-weight: 600; }
     .fx-urgent a { color: #b91c1c; font-weight: 800; }
     .fx-layout { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
@@ -161,7 +160,6 @@ export class FacilitiesComponent {
   readonly locating = signal(false);
   readonly error = signal('');
   readonly active = signal<string | number | null>(null);
-  readonly osm = signal<'loading' | 'ok' | 'unavailable'>('loading');
   private requestId = 0;
 
   readonly mapCenter = computed<[number, number]>(() => { const c = this.center(); return c ? [c.lat, c.lng] : [36.8065, 10.1815]; });
@@ -239,13 +237,12 @@ export class FacilitiesComponent {
     this.loading.set(true);
     this.error.set('');
     this.active.set(null);
-    this.osm.set('loading');
     const qs = new URLSearchParams({ lat: String(c.lat), lng: String(c.lng), types: f.types.join(','), radius_km: String(this.radius()), limit: '40' });
     if (f.open24) qs.set('open_24h', 'true');
     if (f.emergency) qs.set('emergency', 'true');
-    // 1. Annuaire SehhaTN : immédiat. 2. Données OpenStreetMap : ajoutées dès qu'elles arrivent (service parfois lent).
+    // Les lieux réels (OpenStreetMap) sont importés dans la base : une seule requête, rapide et fiable.
     try {
-      const r = await this.auth.request<Nearby>(`/facilities/nearby?${qs}&osm=false`);
+      const r = await this.auth.request<Nearby>(`/facilities/nearby?${qs}`);
       if (token === this.requestId) this.places.set(r.items);
     } catch (e) {
       if (token === this.requestId) {
@@ -254,14 +251,6 @@ export class FacilitiesComponent {
       }
     } finally {
       if (token === this.requestId) this.loading.set(false);
-    }
-    try {
-      const r = await this.auth.request<Nearby>(`/facilities/nearby?${qs}&osm=true`);
-      if (token !== this.requestId) return;
-      this.osm.set(r.osm === 'ok' ? 'ok' : 'unavailable');
-      if (r.osm === 'ok') this.places.set(r.items);
-    } catch {
-      if (token === this.requestId) this.osm.set('unavailable');
     }
   }
 }
